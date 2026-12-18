@@ -815,7 +815,7 @@
 
     <script>
         const EMAIL_DESTINO = "monteiro.clio@gmail.com";
-        const MENSAGEM_ALERTA = "Detectamos que, durante a etapa, o(a) estudante deixou de cumprir os critérios de avaliação. Por isso, é necessária a presença imediata dos pais ou responsáveis na escola para falar com o professor de História.\n\nAtenciosamente, Professor José Monteiro";
+        const MENSAGEM_ALERTA = "Detectamos que, durante a etapa, o(a) estudante deixou de cumprir os critérios de avaliação. Por isso, é necessária a presença imediata dos pais ou responsáveis na escola para falar com o professor de História.";
 
         function verificarEDispararAlerta(turma, etapa, estudante, totalFaltas, totalN, totalIndisciplina) {
             const atingiuRegra =
@@ -824,10 +824,6 @@
                 totalN >= 2 ||
                 totalIndisciplina >= 2;
             if (!atingiuRegra) return;
-
-            // Evita enviar e-mail repetido para o mesmo estudante na mesma etapa
-            const chaveEnvio = `alerta_enviado_${turma}_etapa_${etapa}_${estudante}`;
-            if (localStorage.getItem(chaveEnvio)) return;
 
             const parametrosEmail = {
                 to_email: EMAIL_DESTINO,
@@ -844,7 +840,6 @@
             if (typeof emailjs !== "undefined" && EMAILJS_PUBLIC_KEY !== "SUA_PUBLIC_KEY_AQUI") {
                 emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, parametrosEmail)
                     .then(() => {
-                        localStorage.setItem(chaveEnvio, "true");
                         mostrarToast(`📧 Alerta enviado para o e-mail: ${estudante}`);
                     })
                     .catch((erro) => {
@@ -852,7 +847,7 @@
                         mostrarToast(`⚠️ Erro ao enviar alerta de ${estudante}`);
                     });
             } else {
-                // Caso o EmailJS ainda não esteja configurado, marca e avisa no console/tela
+                // Caso o EmailJS ainda não esteja configurado, avisa no console/tela
                 console.warn("EmailJS não configurado. Alerta pendente:", parametrosEmail);
                 mostrarToast(`⚠️ ALERTA: ${estudante} atingiu os critérios na ${etapa}ª Etapa!`);
             }
@@ -2083,4 +2078,3 @@
     </script>
 </body>
 </html>
-```[cite: 2]
