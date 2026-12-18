@@ -816,6 +816,7 @@
     <script>
         const EMAIL_DESTINO = "monteiro.clio@gmail.com";
         const MENSAGEM_ALERTA = "Detectamos que, durante a etapa, o(a) estudante deixou de cumprir os critérios de avaliação. Por isso, é necessária a presença imediata dos pais ou responsáveis na escola para falar com o professor de História.";
+        const alertasEmEnvio = new Set();
 
         function verificarEDispararAlerta(turma, etapa, estudante, totalFaltas, totalN, totalIndisciplina) {
             const atingiuRegra =
@@ -825,9 +826,15 @@
                 totalIndisciplina >= 2;
             if (!atingiuRegra) return;
 
-            // Trava inteligente: só reenvia se houver AUMENTO em faltas, não realizou atividade ou indisciplina
             const chaveAlerta = `ultimo_alerta_${turma}_etapa_${etapa}_${estudante}`;
+
+            // Evita envio duplicado enquanto uma requisição para este estudante já estiver em andamento
+            if (alertasEmEnvio.has(chaveAlerta)) return;
+
+            // Trava inteligente: só reenvia se houver AUMENTO em faltas, não realizou atividade ou indisciplina
             const ultimoRegistroRaw = localStorage.getItem(chaveAlerta);
+            let numeroAlerta = 1;
+
             if (ultimoRegistroRaw) {
                 try {
                     const ultimo = JSON.parse(ultimoRegistroRaw);
@@ -836,41 +843,57 @@
                         totalN > (ultimo.naoRealizou || 0) ||
                         totalIndisciplina > (ultimo.indisciplina || 0);
                     if (!aumentou) return;
+
+                    numeroAlerta = (ultimo.numeroAlerta || 1) + 1;
                 } catch (e) {}
             }
 
             const parametrosEmail = {
                 to_email: EMAIL_DESTINO,
-                subject: `ALERTA DE AVALIAÇÃO - ${estudante} (${turma} - ${etapa}ª Etapa)`,
+                subject: `ALERTA #${numeroAlerta} - ${estudante} (${turma} - ${etapa}ª Etapa)`,
+                numero_alerta: numeroAlerta,
                 estudante: estudante,
                 turma: turma,
                 etapa: `${etapa}ª Etapa`,
                 faltas: totalFaltas,
                 nao_realizou: totalN,
                 indisciplina: totalIndisciplina,
-                mensagem: MENSAGEM_ALERTA
+                mensagem: `[Alerta #${numeroAlerta}] ${MENSAGEM_ALERTA}`
             };
 
             const estadoAtual = {
                 faltas: totalFaltas,
                 naoRealizou: totalN,
-                indisciplina: totalIndisciplina
+                indisciplina: totalIndisciplina,
+                numeroAlerta: numeroAlerta
             };
 
             if (typeof emailjs !== "undefined" && EMAILJS_PUBLIC_KEY !== "SUA_PUBLIC_KEY_AQUI") {
+                // Trava imediatamente antes de enviar (e guarda o valor anterior para reverter se falhar)
+                alertasEmEnvio.add(chaveAlerta);
+                localStorage.setItem(chaveAlerta, JSON.stringify(estadoAtual));
+
                 emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, parametrosEmail)
                     .then(() => {
-                        localStorage.setItem(chaveAlerta, JSON.stringify(estadoAtual));
-                        mostrarToast(`📧 Alerta enviado para o e-mail: ${estudante}`);
+                        mostrarToast(`📧 Alerta #${numeroAlerta} enviado para o e-mail: ${estudante}`);
                     })
                     .catch((erro) => {
+                        // Reverte a trava e o contador para permitir nova tentativa se o envio falhar
+                        if (ultimoRegistroRaw !== null) {
+                            localStorage.setItem(chaveAlerta, ultimoRegistroRaw);
+                        } else {
+                            localStorage.removeItem(chaveAlerta);
+                        }
                         console.error("Erro ao enviar alerta automático:", erro);
-                        mostrarToast(`⚠️ Erro ao enviar alerta de ${estudante}`);
+                        mostrarToast(`⚠️ Erro ao enviar alerta #${numeroAlerta} de ${estudante}`);
+                    })
+                    .finally(() => {
+                        alertasEmEnvio.delete(chaveAlerta);
                     });
             } else {
                 // Caso o EmailJS ainda não esteja configurado, avisa no console/tela
                 console.warn("EmailJS não configurado. Alerta pendente:", parametrosEmail);
-                mostrarToast(`⚠️ ALERTA: ${estudante} atingiu os critérios na ${etapa}ª Etapa!`);
+                mostrarToast(`⚠️ ALERTA #${numeroAlerta}: ${estudante} atingiu os critérios na ${etapa}ª Etapa!`);
             }
         }
 
