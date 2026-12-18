@@ -818,7 +818,11 @@
         const MENSAGEM_ALERTA = "Detectamos que, durante a etapa, o(a) estudante deixou de cumprir os critérios de avaliação. Por isso, é necessária a presença imediata dos pais ou responsáveis na escola para falar com o professor de História.";
         const alertasEmEnvio = new Set();
 
-        function verificarEDispararAlerta(turma, etapa, estudante, totalFaltas, totalN, totalIndisciplina) {
+        function verificarEDispararAlerta(turma, etapa, estudante, dadosAluno) {
+            const totalFaltas = dadosAluno.faltas.length;
+            const totalN = dadosAluno.naoRealizou.length;
+            const totalIndisciplina = dadosAluno.atrapalhou.length;
+
             const atingiuRegra =
                 totalFaltas > 4 ||
                 (totalN > 0 && totalIndisciplina > 0) ||
@@ -831,18 +835,26 @@
             // Evita envio duplicado enquanto uma requisição para este estudante já estiver em andamento
             if (alertasEmEnvio.has(chaveAlerta)) return;
 
-            // Trava inteligente: só reenvia se houver AUMENTO em faltas, não realizou atividade ou indisciplina
+            // Datas em que o estudante teve "Não realizou atividade" e/ou "Indisciplina"
+            const datasUnicasNI = Array.from(new Set([
+                ...dadosAluno.naoRealizou,
+                ...dadosAluno.atrapalhou
+            ])).sort();
+
             const ultimoRegistroRaw = localStorage.getItem(chaveAlerta);
             let numeroAlerta = 1;
 
             if (ultimoRegistroRaw) {
                 try {
                     const ultimo = JSON.parse(ultimoRegistroRaw);
-                    const aumentou =
-                        totalFaltas > (ultimo.faltas || 0) ||
-                        totalN > (ultimo.naoRealizou || 0) ||
-                        totalIndisciplina > (ultimo.indisciplina || 0);
-                    if (!aumentou) return;
+                    const aumentouFaltas = totalFaltas > (ultimo.faltas || 0);
+
+                    // Compara pelas datas distintas de N/Indisciplina:
+                    // Se N e Indisciplina ocorrerem na MESMA data, ela entra apenas uma vez em datasUnicasNI.
+                    const datasAnterioresNI = ultimo.datasNI || [];
+                    const temNovaDataNI = datasUnicasNI.some(d => !datasAnterioresNI.includes(d));
+
+                    if (!aumentouFaltas && !temNovaDataNI) return;
 
                     numeroAlerta = (ultimo.numeroAlerta || 1) + 1;
                 } catch (e) {}
@@ -865,6 +877,7 @@
                 faltas: totalFaltas,
                 naoRealizou: totalN,
                 indisciplina: totalIndisciplina,
+                datasNI: datasUnicasNI,
                 numeroAlerta: numeroAlerta
             };
 
@@ -906,14 +919,7 @@
                     continue;
                 }
                 resultados.forEach(item => {
-                    verificarEDispararAlerta(
-                        turma,
-                        etapa,
-                        item.aluno,
-                        item.dados.faltas.length,
-                        item.dados.naoRealizou.length,
-                        item.dados.atrapalhou.length
-                    );
+                    verificarEDispararAlerta(turma, etapa, item.aluno, item.dados);
                 });
             }
         }
@@ -1405,14 +1411,7 @@
 
             // Verifica automaticamente alertas ao carregar a etapa
             resultados.forEach(item => {
-                verificarEDispararAlerta(
-                    turma,
-                    etapa,
-                    item.aluno,
-                    item.dados.faltas.length,
-                    item.dados.naoRealizou.length,
-                    item.dados.atrapalhou.length
-                );
+                verificarEDispararAlerta(turma, etapa, item.aluno, item.dados);
             });
 
             atualizarTextoRelatorioEtapa(turma, etapa);
