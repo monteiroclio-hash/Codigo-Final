@@ -815,12 +815,14 @@
 
     <script>
         const EMAIL_DESTINO = "monteiro.clio@gmail.com";
-        const MENSAGEM_ALERTA = "Detectamos que, durante a etapa, o(a) estudante deixou de cumprir os critérios de avaliação. Por isso, é necessária a presença imediata dos pais ou responsáveis na escola para falar com o professor de História.";
+        const MENSAGEM_ALERTA = "Detectamos que, durante a etapa, o(a) estudante deixou de cumprir os critérios de avaliação. Por isso, é necessária a presença imediata dos pais ou responsáveis na escola para falar com o professor de História.\n\nAtenciosamente, Professor José Monteiro";
 
         function verificarEDispararAlerta(turma, etapa, estudante, totalFaltas, totalN, totalIndisciplina) {
             const atingiuRegra =
                 (totalFaltas > 4 && (totalN > 0 || totalIndisciplina > 0)) ||
-                (totalN > 0 && totalIndisciplina > 0);
+                (totalN > 0 && totalIndisciplina > 0) ||
+                totalN >= 2 ||
+                totalIndisciplina >= 2;
             if (!atingiuRegra) return;
 
             // Evita enviar e-mail repetido para o mesmo estudante na mesma etapa
@@ -2081,3 +2083,4 @@
     </script>
 </body>
 </html>
+```[cite: 2]
