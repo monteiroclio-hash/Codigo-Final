@@ -825,6 +825,20 @@
                 totalIndisciplina >= 2;
             if (!atingiuRegra) return;
 
+            // Trava inteligente: só reenvia se houver AUMENTO em faltas, não realizou atividade ou indisciplina
+            const chaveAlerta = `ultimo_alerta_${turma}_etapa_${etapa}_${estudante}`;
+            const ultimoRegistroRaw = localStorage.getItem(chaveAlerta);
+            if (ultimoRegistroRaw) {
+                try {
+                    const ultimo = JSON.parse(ultimoRegistroRaw);
+                    const aumentou =
+                        totalFaltas > (ultimo.faltas || 0) ||
+                        totalN > (ultimo.naoRealizou || 0) ||
+                        totalIndisciplina > (ultimo.indisciplina || 0);
+                    if (!aumentou) return;
+                } catch (e) {}
+            }
+
             const parametrosEmail = {
                 to_email: EMAIL_DESTINO,
                 subject: `ALERTA DE AVALIAÇÃO - ${estudante} (${turma} - ${etapa}ª Etapa)`,
@@ -837,9 +851,16 @@
                 mensagem: MENSAGEM_ALERTA
             };
 
+            const estadoAtual = {
+                faltas: totalFaltas,
+                naoRealizou: totalN,
+                indisciplina: totalIndisciplina
+            };
+
             if (typeof emailjs !== "undefined" && EMAILJS_PUBLIC_KEY !== "SUA_PUBLIC_KEY_AQUI") {
                 emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, parametrosEmail)
                     .then(() => {
+                        localStorage.setItem(chaveAlerta, JSON.stringify(estadoAtual));
                         mostrarToast(`📧 Alerta enviado para o e-mail: ${estudante}`);
                     })
                     .catch((erro) => {
@@ -1638,7 +1659,8 @@
                 if (
                     chave.startsWith('registro_') ||
                     chave.startsWith('provas_') ||
-                    chave.startsWith('periodo_')
+                    chave.startsWith('periodo_') ||
+                    chave.startsWith('ultimo_alerta_')
                 ) {
                     dadosBackup[chave] = localStorage.getItem(chave);
                     totalChaves++;
@@ -1673,7 +1695,8 @@
                         if (
                             chave.startsWith('registro_') ||
                             chave.startsWith('provas_') ||
-                            chave.startsWith('periodo_')
+                            chave.startsWith('periodo_') ||
+                            chave.startsWith('ultimo_alerta_')
                         ) {
                             localStorage.setItem(chave, obj[chave]);
                             importados++;
